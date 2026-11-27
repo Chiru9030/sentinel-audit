@@ -1,0 +1,51 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: sentinel-portfolio-auditor
+  labels:
+    app: sentinel-audit
+spec:
+  schedule: "0 2 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            app: sentinel-audit
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+          containers:
+            - name: sentinel-audit
+              image: ghcr.io/chiru9030/sentinel-audit:v1.0.0
+              imagePullPolicy: IfNotPresent
+              args: ["github", "--json-out", "/tmp/audit.json"]
+              envFrom:
+                - configMapRef:
+                    name: sentinel-audit-config
+              env:
+                - name: GH_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: sentinel-audit-secrets
+                      key: GH_TOKEN
+                      optional: true
+              securityContext:
+                runAsNonRoot: true
+                allowPrivilegeEscalation: false
+              resources:
+                requests:
+                  cpu: "100m"
+                  memory: "128Mi"
+                limits:
+                  cpu: "500m"
+                  memory: "512Mi"
+              volumeMounts:
+                - name: cache-tmp
+                  mountPath: /tmp
+          volumes:
+            - name: cache-tmp
+              emptyDir: {}

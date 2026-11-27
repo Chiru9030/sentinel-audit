@@ -1,0 +1,12 @@
+services:
+  sentinel-audit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ghcr.io/chiru9030/sentinel-audit:v1.0.0
+    restart: "no"
+    env_file:
+      - .env.example
+    volumes:
+      - ./:/workspace:ro
+    command: ["audit", "/workspace"]

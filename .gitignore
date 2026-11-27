@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+.DS_Store
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+*.html
+!sentinel_audit/templates/dashboard.html
+audit_out/

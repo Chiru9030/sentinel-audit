@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentinel Audit — Uncompromising V1 Portfolio Auditor</title>
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <header class="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-20 px-6 py-4">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-xl font-bold text-sky-400">Sentinel Audit — Uncompromising Portfolio Gatekeeper</h1>
+        <p class="text-xs text-slate-400">Zero-Tolerance Production Readiness, SAST Security, K8s/Docker, &amp; Test Verification</p>
+      </div>
+      <div class="flex gap-2">
+        <input id="searchBox" type="text" placeholder="Search repo or tech..." class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+        <select id="verdictFilter" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white">
+          <option value="ALL">All Verdicts</option>
+          <option value="PRODUCTION_V1_READY">V1 Ready</option>
+          <option value="NEEDS_HARDENING">Needs Hardening</option>
+          <option value="PROTOTYPE_INCOMPLETE">Prototype Incomplete</option>
+          <option value="COLLEGE_TOY_OR_STUB">College Toy / Stub</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-6">
+    <div id="kpiRow" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6"></div>
+    <div id="repoList" class="space-y-4"></div>
+  </main>
+
+  <script>
+    const AUDIT_DATA = __AUDIT_PAYLOAD__;
+
+    function badgeClass(verdict) {
+      switch (verdict) {
+        case "PRODUCTION_V1_READY": return "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
+        case "NEEDS_HARDENING": return "bg-amber-500/20 text-amber-300 border-amber-500/40";
+        case "PROTOTYPE_INCOMPLETE": return "bg-orange-500/20 text-orange-300 border-orange-500/40";
+        default: return "bg-rose-500/20 text-rose-300 border-rose-500/40";
+      }
+    }
+
+    function renderKPIs(items) {
+      const total = items.length;
+      const ready = items.filter(r => r.v1_ready).length;
+      const toys = items.filter(r => r.verdict === "COLLEGE_TOY_OR_STUB").length;
+      const avg = total ? (items.reduce((a, b) => a + b.overall_score, 0) / total).toFixed(1) : "0.0";
+
+      const cards = [
+        ["Audited Repositories", total, "text-sky-400"],
+        ["V1 Production Ready", ready, "text-emerald-400"],
+        ["College / Stub Flagged", toys, "text-rose-400"],
+        ["Portfolio Avg Score", avg + " / 100", "text-amber-400"]
+      ];
+      const $row = $("#kpiRow").empty();
+      cards.forEach(([label, val, cls]) => {
+        const $card = $('<div class="bg-slate-900 border border-slate-800 rounded-xl p-4"></div>');
+        $('<div class="text-xs text-slate-400 uppercase tracking-wide"></div>').text(label).appendTo($card);
+        $('<div class="text-2xl font-bold mt-1"></div>').addClass(cls).text(val).appendTo($card);
+        $row.append($card);
+      });
+    }
+
+    function renderList() {
+      const q = $("#searchBox").val().toLowerCase().trim();
+      const vf = $("#verdictFilter").val();
+      const filtered = AUDIT_DATA.filter(r => {
+        const matchV = vf === "ALL" || r.verdict === vf;
+        const textBlob = (r.project_name + " " + r.inventory.languages.join(" ") + " " + r.inventory.frameworks.join(" ")).toLowerCase();
+        return matchV && (!q || textBlob.includes(q));
+      }).sort((a, b) => a.overall_score - b.overall_score);
+
+      const $list = $("#repoList").empty();
+      filtered.forEach((r) => {
+        const $card = $('<div class="bg-slate-900 border border-slate-800 rounded-xl p-5"></div>');
+        const $top = $('<div class="flex flex-wrap items-center justify-between gap-3"></div>');
+        const $left = $('<div></div>');
+        const $title = $('<h2 class="text-lg font-bold text-white"></h2>').text(r.project_name);
+        const $meta = $('<p class="text-xs text-slate-400 mt-0.5"></p>').text(
+          `Kind: ${r.inventory.project_kind} | Source LoC: ${r.inventory.source_loc} | Tests: ${r.inventory.test_file_count} (${r.runtime.passed_count} passed) | Stack: ${[...r.inventory.languages, ...r.inventory.frameworks].join(", ") || "None"}`
+        );
+        $left.append($title, $meta);
+
+        const $right = $('<div class="flex items-center gap-3"></div>');
+        $('<span class="text-lg font-mono font-bold text-sky-300"></span>').text(r.overall_score.toFixed(1) + "/100").appendTo($right);
+        $('<span class="text-xs font-semibold px-2.5 py-1 rounded-full border"></span>').addClass(badgeClass(r.verdict)).text(r.verdict).appendTo($right);
+        const $btn = $('<button class="text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1 rounded-lg">Details</button>');
+        $right.append($btn);
+
+        $top.append($left, $right);
+        $card.append($top);
+
+        const $details = $('<div class="hidden mt-4 pt-4 border-t border-slate-800 space-y-3"></div>');
+        const failedGates = r.veto_gates.filter(g => !g.passed);
+        if (failedGates.length) {
+          const $vg = $('<div><div class="text-xs font-bold text-rose-400 uppercase mb-1">Failed Zero-Tolerance Vetoes</div></div>');
+          const $ul = $('<ul class="list-disc list-inside text-xs text-rose-200 space-y-0.5"></ul>');
+          failedGates.forEach(g => $('<li></li>').text(`${g.gate_id} (${g.name}): ${g.reason}`).appendTo($ul));
+          $vg.append($ul);
+          $details.append($vg);
+        }
+
+        if (r.required_upgrades.length) {
+          const $ug = $('<div><div class="text-xs font-bold text-amber-400 uppercase mb-1">Required V1 Upgrades</div></div>');
+          const $ul = $('<ul class="list-disc list-inside text-xs text-slate-300 space-y-0.5"></ul>');
+          r.required_upgrades.forEach(u => $('<li></li>').text(u).appendTo($ul));
+          $ug.append($ul);
+          $details.append($ug);
+        }
+
+        if (r.findings.length) {
+          const $fg = $('<div><div class="text-xs font-bold text-sky-400 uppercase mb-1">Top Findings</div></div>');
+          const $ul = $('<ul class="list-disc list-inside text-xs text-slate-400 space-y-0.5"></ul>');
+          r.findings.slice(0, 15).forEach(f => $('<li></li>').text(`[${f.severity}] ${f.rule_id} (${f.file_path || "repo"}:${f.line_number}): ${f.title}`).appendTo($ul));
+          $fg.append($ul);
+          $details.append($fg);
+        }
+
+        $btn.on("click", () => $details.toggleClass("hidden"));
+        $card.append($details);
+        $list.append($card);
+      });
+    }
+
+    $(function() {
+      renderKPIs(AUDIT_DATA);
+      renderList();
+      $("#searchBox").on("input", renderList);
+      $("#verdictFilter").on("change", renderList);
+    });
+  </script>
+</body>
+</html>

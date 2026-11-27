@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sentinel-audit-config
+  labels:
+    app: sentinel-audit
+data:
+  GITHUB_AUDIT_USER: "Chiru9030"
+  SENTINEL_STRICT: "1"
