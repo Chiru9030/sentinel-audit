@@ -220,8 +220,10 @@ def audit_runtime(inv: ProjectInventory, run_exec: bool = True) -> tuple[list[Fi
                 if all_ok and total_ran > 0:
                     rt.passed_count += max(0, total_ran - rt.skipped_count)
 
+    _SKIP_PARTS = {".git", ".venv", "venv", "node_modules", ".next", "dist", "build", "target", "__pycache__"}
+
     # 3. Go checks
-    go_mods = [p.parent for p in root.rglob("go.mod") if ".git" not in p.parts]
+    go_mods = [p.parent for p in root.rglob("go.mod") if not (_SKIP_PARTS & set(p.parts))]
     for gdir in go_mods:
         go_bin = shutil.which("go")
         if not go_bin:
@@ -279,7 +281,7 @@ def audit_runtime(inv: ProjectInventory, run_exec: bool = True) -> tuple[list[Fi
     pkg_files = [
         p
         for p in root.rglob("package.json")
-        if "node_modules" not in p.parts and ".next" not in p.parts and ".git" not in p.parts
+        if not (_SKIP_PARTS & set(p.parts))
     ]
     for pkg_fp in pkg_files:
         pdir = pkg_fp.parent

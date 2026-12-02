@@ -1,12 +1,38 @@
 # Sentinel Audit — Uncompromising Production Readiness Auditor
 
+[![CI Pipeline](https://github.com/Chiru9030/sentinel-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/Chiru9030/sentinel-audit/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![Docker](https://img.shields.io/badge/Docker-Non--Root_UID_1000-2496ED?logo=docker&logoColor=white)](Dockerfile)
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-CronJob-326CE5?logo=kubernetes&logoColor=white)](k8s/cronjob.yaml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 `sentinel-audit` is a strict, zero-tolerance audit and gating engine built to evaluate software repositories across **architecture depth**, **security/SAST**, **README-to-Code truthfulness**, **infrastructure/Docker/Kubernetes/CI readiness**, and **live compilation & test execution**.
 
 No project passes its `V1_READY` gate if **any** Critical/High finding or **any** of its 8 Veto Gates fail.
 
 ---
 
+## Live Interactive HTML Report Demo
+
+![Sentinel Audit Report Demo](docs/demo.gif)
+
+![Sentinel Audit Dashboard](docs/screenshot.png)
+
+---
+
 ## System Architecture
+
+```mermaid
+flowchart LR
+    CLI["sentinel-audit CLI (audit / portfolio / github)"] --> DISC["Repo Discovery & Stack Fingerprint"]
+    DISC --> SEC["Secrets & AST/JS/Go SAST Scanner"]
+    DISC --> CONT["Architecture & Anti-Stub Depth Gate"]
+    DISC --> INFRA["Docker / K8s / CI / Env Auditor"]
+    DISC --> README["README Truth & Link Verifier"]
+    DISC --> RT["Live Build & Test Executor"]
+    SEC & CONT & INFRA & README & RT --> SCORE["Weighted Scorer & 8 Veto Gates"]
+    SCORE -->|Exit 2 on Veto| UI["Markdown / JSON / Interactive HTML Dashboard"]
+```
 
 ```text
 sentinel_audit/
